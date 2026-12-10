@@ -1,58 +1,29 @@
 ---
 import Base from '../layouts/Base.astro';
-import PostCard from '../components/PostCard.astro';
+import PostList from '../components/PostList.astro';
 import { getCollection } from 'astro:content';
-const posts = (await getCollection('blog', (p) => !p.data.draft)).sort((a, b) => +b.data.date - +a.data.date).slice(0, 3);
-const projects = (await getCollection('projects')).sort((a, b) => a.data.order - b.data.order).slice(0, 4);
+import { SPOTIFY } from '../consts';
+const posts = (await getCollection('blog', (p) => !p.data.draft)).sort((a, b) => +b.data.date - +a.data.date);
+const projects = (await getCollection('projects')).filter((p) => p.data.kind !== 'idea').sort((a, b) => a.data.order - b.data.order).slice(0, 6);
 ---
-<Base description="Sunny Rana is a product designer and hardware engineer in Bengaluru. Read his blog and tech updates, see his projects and skills, follow his career journey, and listen to his first song Tum Aur Hum.">
-  <section class="hero wrap">
-    <span class="chip lime">Currently at InfinityX Innovation · Bengaluru, India</span>
-    <h1 style="margin-top:22px">Sunny Rana designs products <em>from hardware to software.</em></h1>
-    <p class="lead">I'm a mechanical engineer turned product designer and founder. I design battery systems and cooling, build websites and apps, and write songs. This site is my blog and a record of what I've built.</p>
-    <a class="btn fill" href="/blog">Read the blog</a>
-    <a class="btn" href="/about">About me</a>
-  </section>
+<Base description="Sunny Rana is a product designer and hardware engineer in Bengaluru. Blog and tech updates, projects, career journey, and his first song Tum Aur Hum.">
+  <div class="wrap hero">
+    <h1>Sunny Rana</h1>
+    <p class="lead">Product designer / Hardware engineer / Songwriter. Bengaluru, India.</p>
 
-  <section class="wrap" aria-labelledby="start-h">
-    <h2 id="start-h" class="sr">Where to start</h2>
-    <div class="start">
-      <a href="/blog"><strong>Blog</strong><span>Tech updates and lessons</span></a>
-      <a href="/work"><strong>Projects</strong><span>Skills, products and builds</span></a>
-      <a href="/achievements"><strong>Journey</strong><span>Jobs, ventures, milestones</span></a>
-      <a href="/music"><strong>Music</strong><span>My first song, on Spotify</span></a>
-      <a href="/ideas"><strong>Ideas</strong><span>What I'm exploring next</span></a>
-    </div>
-  </section>
+    <p style="margin-top:18px">I design products from hardware to software. I'm a mechanical engineer (B.E.) with 4+ years of hardware experience, currently designing the cooling system, battery BMS module and battery swapping at InfinityX Innovation. I also build websites and apps, run ventures, and write songs.</p>
+    <p>This is my blog and a record of what I've built. <a href="/about">More about me</a>.</p>
 
-  <section class="section wrap">
-    <h2>Latest blog posts</h2>
-    <div class="grid">{posts.map((p) => <PostCard post={p} />)}</div>
-    <a class="btn" href="/blog">All posts →</a>
-  </section>
+    <h2>Projects</h2>
+    <ul class="plain">
+      {projects.map((p) => <li><span><a href="/work">{p.data.title}</a> <span class="d">{p.data.summary}</span></span></li>)}
+    </ul>
+    <p><a href="/work">All projects and skills</a> · <a href="/ideas">Ideas</a> · <a href="/achievements">Career journey</a></p>
 
-  <section class="section wrap">
-    <h2>Projects and products</h2>
-    <div class="grid">
-      {projects.map((p) => (
-        <a class="card" href="/work">
-          <span class="chip status">{p.data.status}</span>
-          <div class="meta"><span class="tag">{p.data.kind}</span></div>
-          <h3>{p.data.title}</h3>
-          <p>{p.data.summary}</p>
-        </a>
-      ))}
-    </div>
-  </section>
+    <h2>Music</h2>
+    <p>My first song, <a href={SPOTIFY} rel="noopener">Tum Aur Hum</a>, is out on Spotify and other streaming apps. <a href="/music">More</a>.</p>
 
-  <section class="section wrap">
-    <div class="split">
-      <div class="vinyl"></div>
-      <div>
-        <h2>Music: "Tum Aur Hum"</h2>
-        <p style="color:var(--mute);font-size:1.1rem">My first song, "Tum Aur Hum", is live on Spotify. The story, the lyrics process and the video behind it are on the music page.</p>
-        <a class="btn fill" href="/music">Open music page</a>
-      </div>
-    </div>
-  </section>
+    <h2>Blog posts</h2>
+    <PostList posts={posts} />
+  </div>
 </Base>

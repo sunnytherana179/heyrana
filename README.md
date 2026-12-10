@@ -28,3 +28,6 @@ Add milestones in `src/content/achievements/`, and projects, products and ideas 
 
 ## Local
 `npm install && npm run dev`
+
+## GitHub profile
+`github-profile/README.md` is the text for the profile README. Copy it into a public repo named exactly like the GitHub username (`sunnytherana179/sunnytherana179`).

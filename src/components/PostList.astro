@@ -1,0 +1,9 @@
+---
+const { posts, desc = false } = Astro.props;
+const f = (d: Date) => d.toISOString().slice(0, 10);
+---
+<ul class="plain">
+  {posts.map((p) => (
+    <li><time datetime={p.data.date.toISOString()}>{f(p.data.date)}</time><span><a href={`/blog/${p.id}`}>{p.data.title}</a>{desc && <span class="d">{p.data.description}</span>}</span></li>
+  ))}
+</ul>
