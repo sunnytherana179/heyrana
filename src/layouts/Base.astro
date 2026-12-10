@@ -55,7 +55,7 @@ const ld = JSON.stringify({ '@context': 'https://schema.org', '@graph': graph })
   <a class="skip" href="#content">Skip to content</a>
   <header class="nav">
     <div class="wrap">
-      <a class="logo" href="/" aria-label="Rana home">rana<b>.</b></a>
+      <a class="logo" href="/" aria-label="Rana home">Rana<b>.</b></a>
       <nav class="links" aria-label="Main">
         {nav.map(([href, label]) => <a href={href} aria-current={(href === '/' ? path === '/' : path.startsWith(href)) ? 'page' : undefined} class={(href === '/' ? path === '/' : path.startsWith(href)) ? 'on' : ''}>{label}</a>)}
       </nav>
