@@ -89,4 +89,3 @@ ul.plain .d{display:block;color:var(--mute);font-size:.9rem}
 footer{border-top:1px solid var(--line);margin-top:48px;padding:18px 0 40px;color:var(--mute);font-size:.9rem}
 footer a{margin-right:14px;color:var(--mute)}
 footer .wrap>div{margin-top:6px}
-.prose code,.prose pre{background:#1c1c1c}.skip{background:#fff;color:#000}}
