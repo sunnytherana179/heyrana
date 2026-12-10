@@ -4,7 +4,6 @@ import PostList from '../components/PostList.astro';
 import { getCollection } from 'astro:content';
 import { SPOTIFY } from '../consts';
 const posts = (await getCollection('blog', (p) => !p.data.draft)).sort((a, b) => +b.data.date - +a.data.date);
-const projects = (await getCollection('projects')).filter((p) => p.data.kind !== 'idea').sort((a, b) => a.data.order - b.data.order).slice(0, 6);
 ---
 <Base description="Sunny Rana is a product designer and hardware engineer in Bengaluru. Blog and tech updates, projects, career journey, and his first song Tum Aur Hum.">
   <div class="wrap hero">
@@ -14,11 +13,7 @@ const projects = (await getCollection('projects')).filter((p) => p.data.kind !==
     <p style="margin-top:18px">I design products from hardware to software. I'm a mechanical engineer (B.E.) with 4+ years of hardware experience, currently designing the cooling system, battery BMS module and battery swapping at InfinityX Innovation. I also build websites and apps, run ventures, and write songs.</p>
     <p>This is my blog and a record of what I've built. <a href="/about">More about me</a>.</p>
 
-    <h2>Projects</h2>
-    <ul class="plain">
-      {projects.map((p) => <li><span><a href="/work">{p.data.title}</a> <span class="d">{p.data.summary}</span></span></li>)}
-    </ul>
-    <p><a href="/work">All projects and skills</a> · <a href="/ideas">Ideas</a> · <a href="/achievements">Career journey</a></p>
+    <p><a href="/work">Projects and skills</a> · <a href="/ideas">Ideas</a> · <a href="/achievements">Career journey</a></p>
 
     <h2>Music</h2>
     <p>My first song, <a href={SPOTIFY} rel="noopener">Tum Aur Hum</a>, is out on Spotify and other streaming apps. <a href="/music">More</a>.</p>
