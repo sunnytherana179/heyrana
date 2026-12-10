@@ -1,0 +1,16 @@
+---
+import Base from '../../layouts/Base.astro';
+import PostCard from '../../components/PostCard.astro';
+import { getCollection } from 'astro:content';
+import { SITE, NAME } from '../../consts';
+const posts = (await getCollection('blog', (p) => !p.data.draft)).sort((a, b) => +b.data.date - +a.data.date);
+---
+<Base title="Blog: tech updates and build logs" description="Tech updates, build logs, product lessons and launches from Sunny Rana, a product designer and hardware engineer in Bengaluru."
+  jsonld={{ '@type': 'Blog', '@id': `${SITE}/blog#blog`, name: `${NAME} blog`, url: `${SITE}/blog`, author: { '@id': `${SITE}/#sunny` },
+    blogPost: posts.map((p) => ({ '@type': 'BlogPosting', headline: p.data.title, url: `${SITE}/blog/${p.id}`, datePublished: p.data.date.toISOString() })) }}>
+  <div class="page-title wrap">
+    <h1>Blog: tech updates and build logs</h1>
+    <p>Build logs, product thinking, launches and lessons. Newest first.</p>
+    <div class="grid" id="posts">{posts.map((p) => <PostCard post={p} />)}</div>
+  </div>
+</Base>

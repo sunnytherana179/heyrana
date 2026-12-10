@@ -1,0 +1,23 @@
+---
+import Base from '../layouts/Base.astro';
+import { getCollection } from 'astro:content';
+const ideas = (await getCollection('projects')).filter((p) => p.data.kind === 'idea').sort((a, b) => a.data.order - b.data.order);
+---
+<Base title="Product ideas" description="Product and startup ideas Sunny Rana is exploring, each stress-tested on unit economics before building.">
+  <div class="page-title wrap">
+    <h1>Product ideas</h1>
+    <p>Half-baked, in-progress and stress-tested. I put numbers on ideas before I build them, and share what survives.</p>
+  </div>
+  <section class="section wrap">
+    <div class="grid">
+      {ideas.map((p) => (
+        <div class="card">
+          <span class="chip status">{p.data.status}</span>
+          <div class="meta"><span class="tag">idea</span></div>
+          <h3>{p.data.title}</h3>
+          <p>{p.data.summary}</p>
+        </div>
+      ))}
+    </div>
+  </section>
+</Base>

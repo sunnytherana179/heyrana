@@ -1,0 +1,28 @@
+---
+import { SITE, SPOTIFY, DITTO } from '../consts';
+import Base from '../layouts/Base.astro';
+// Spotify link for the song
+const ALL_PLATFORMS_URL = 'https://ditto.fm/tum-aur-hum';
+const SPOTIFY_URL = 'https://open.spotify.com/track/41zNf8KHZYIYf1wekbvw6s';
+---
+<Base title="Music: Tum Aur Hum" description="Tum Aur Hum is the first original song by Sunny Rana, written, composed and released on Spotify and other streaming apps."
+  jsonld={{ '@type': 'MusicRecording', '@id': `${SITE}/music#tum-aur-hum`, name: 'Tum Aur Hum', url: `${SITE}/music`, byArtist: { '@id': `${SITE}/#sunny` }, composer: { '@id': `${SITE}/#sunny` }, lyricist: { '@id': `${SITE}/#sunny` },
+    sameAs: [SPOTIFY, DITTO], inLanguage: 'hi', potentialAction: { '@type': 'ListenAction', target: SPOTIFY } }}>
+  <div class="page-title wrap">
+    <h1>Music: Tum Aur Hum</h1>
+    <p>I write lyrics, compose songs and make the videos for them.</p>
+  </div>
+  <section class="section wrap">
+    <div class="split">
+      <div class="vinyl"></div>
+      <div>
+        <div class="eyebrow">// first release</div>
+        <h2>"Tum Aur Hum" is out on Spotify.</h2>
+        <p style="color:var(--mute);font-size:1.1rem">My first original song, written, composed and released independently. There is also an AI-generated music video for it.</p>
+        {SPOTIFY_URL
+          ? <><a class="btn fill" href={SPOTIFY_URL} target="_blank" rel="noopener">Listen on Spotify</a><a class="btn" href={ALL_PLATFORMS_URL} target="_blank" rel="noopener">Other platforms</a></>
+          : <span class="chip lime" style="margin-top:22px">Spotify link dropping soon</span>}
+      </div>
+    </div>
+  </section>
+</Base>

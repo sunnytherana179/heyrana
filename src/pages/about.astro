@@ -1,0 +1,31 @@
+---
+import Base from '../layouts/Base.astro';
+import { SITE, NAME, EMAIL, GITHUB, LINKEDIN, SPOTIFY } from '../consts';
+---
+<Base title="About Sunny Rana" description="Sunny Rana is a product designer and mechanical engineer in Bengaluru with 4+ years of hardware experience, founder of WeekCode and Ceptrix, working on battery systems at InfinityX Innovation."
+  jsonld={{ '@type': 'ProfilePage', '@id': `${SITE}/about#page`, url: `${SITE}/about`, mainEntity: { '@id': `${SITE}/#sunny` } }}>
+  <div class="page-title wrap">
+    <h1>About Sunny Rana</h1>
+    <p>Product designer from hardware to software. Mechanical engineer, founder, and songwriter based in Bengaluru, India.</p>
+  </div>
+  <section class="section wrap" style="max-width:760px">
+    <div class="prose">
+      <p>I'm Sunny Rana, a mechanical engineer by training (B.E.) with more than four years of hardware experience. I design products end to end: the mechanics, the electronics around them, and the software and brand people see.</p>
+      <p>Today I work at InfinityX Innovation Pvt Ltd, where I design the cooling system, the battery BMS module and battery swapping, produce the digital drawings, and hire and monitor the teams that launch the product.</p>
+      <p>Before that I was Lead Design Engineer at Flo Mobility, building autonomous electric material movers for construction, mining and agriculture, and a design engineer at Ossus Biorenewables. I also founded ventures including WeekCode and Ceptrix, and run a freelance studio for web design, UI/UX and AI video with Shashank Sharma.</p>
+      <p>Outside engineering I write advertisements and lyrics and compose songs. My first song, <a href={SPOTIFY} rel="noopener">Tum Aur Hum</a>, is out on Spotify.</p>
+    </div>
+    <h2 style="margin-top:44px;font-size:1.8rem">Quick facts</h2>
+    <dl class="facts">
+      <dt>Name</dt><dd>{NAME}</dd>
+      <dt>Role</dt><dd>Product designer and design engineer</dd>
+      <dt>Location</dt><dd>Bengaluru, India</dd>
+      <dt>Education</dt><dd>B.E. Mechanical Engineering</dd>
+      <dt>Experience</dt><dd>4+ years in hardware</dd>
+      <dt>Currently</dt><dd>InfinityX Innovation Pvt Ltd (since Oct 2026)</dd>
+      <dt>Ventures</dt><dd>WeekCode, Ceptrix</dd>
+      <dt>Contact</dt><dd><a href={`mailto:${EMAIL}`}>{EMAIL}</a></dd>
+      <dt>Elsewhere</dt><dd><a href={GITHUB} rel="me noopener">GitHub</a> · <a href={LINKEDIN} rel="me noopener">LinkedIn</a></dd>
+    </dl>
+  </section>
+</Base>

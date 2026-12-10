@@ -1,0 +1,41 @@
+---
+import Base from '../layouts/Base.astro';
+import { getCollection } from 'astro:content';
+const all = (await getCollection('projects')).filter((p) => p.data.kind !== 'idea').sort((a, b) => a.data.order - b.data.order);
+const skills = {
+  'hardware & design': ['Mechanical design', 'Fusion 360 / CAD', 'Sheet metal & DFM', 'Casting design', '3D printing (TPU, PLA)', 'Battery packs & BMS', 'Thermal / cooling design', 'Digital drawings'],
+  'software & web': ['Web design', 'UI / UX', 'Astro / modern web', 'Cloudflare + GitHub deploys', 'Web apps (DXF, QR inventory)', 'AI-assisted building'],
+  'product & business': ['Product design', 'Unit economics', 'Team hiring & monitoring', 'Fundraising decks', 'CRO / conversion thinking', 'Brand identity'],
+  'creative': ['Ad writing', 'Lyrics & songwriting', 'Music composing', 'AI video', 'Motion graphics'],
+};
+---
+<Base title="Projects and skills" description="Skills and projects by Sunny Rana: battery packs and BMS, CAD and sheet metal design, web apps, Zerobin, WeekCode, Ceptrix, Zxotic and ENRJI.">
+  <div class="page-title wrap">
+    <h1>Projects and skills</h1>
+    <p>From machined shafts to marketplaces. A mix of engineering, product and creative.</p>
+  </div>
+  <section class="section wrap">
+    <div class="eyebrow">// toolkit</div>
+    {Object.entries(skills).map(([group, items]) => (
+      <div class="skillgroup"><h3>{group}</h3><div class="skills">{items.map((s) => <span class="skill">{s}</span>)}</div></div>
+    ))}
+  </section>
+  <section class="section wrap" style="padding-top:0">
+    <div class="eyebrow">// shipped &amp; running</div>
+    <h2>Projects &amp; products</h2>
+    <div class="grid">
+      {all.map((p) => {
+        const Tag = p.data.link ? 'a' : 'div';
+        return (
+          <Tag class="card" href={p.data.link} target={p.data.link ? '_blank' : undefined} rel="noopener">
+            <span class="chip status">{p.data.status}</span>
+            <div class="meta"><span class="tag">{p.data.kind}</span></div>
+            <h3>{p.data.title}</h3>
+            <p>{p.data.summary}</p>
+            {p.data.stack.length > 0 && <div class="meta" style="margin-top:14px">{p.data.stack.map((s) => <span>{s}</span>)}</div>}
+          </Tag>
+        );
+      })}
+    </div>
+  </section>
+</Base>

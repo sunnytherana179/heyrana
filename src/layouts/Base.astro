@@ -1,0 +1,78 @@
+---
+import '../styles/global.css';
+import { SITE, NAME, TAGLINE, EMAIL, GITHUB, LINKEDIN, personLd } from '../consts';
+interface Props {
+  title?: string;
+  description?: string;
+  type?: 'website' | 'article';
+  jsonld?: Record<string, unknown> | Record<string, unknown>[];
+  crumbs?: { name: string; url: string }[];
+  published?: Date;
+}
+const { title, description = `${NAME}: ${TAGLINE}. Blog, projects, journey, music and ideas.`, type = 'website', jsonld, crumbs, published } = Astro.props;
+const full = title ? `${title} | ${NAME}` : `${NAME} | ${TAGLINE}`;
+const path = Astro.url.pathname.replace(/\/$/, '') || '/';
+const canonical = new URL(path === '/' ? '/' : path, SITE).toString();
+const nav = [
+  ['/', 'Home'], ['/about', 'About'], ['/blog', 'Blog'], ['/work', 'Projects'], ['/achievements', 'Journey'], ['/music', 'Music'], ['/ideas', 'Ideas'],
+];
+const autoCrumbs = crumbs ?? [{ name: 'Home', url: SITE + '/' }, ...(path === '/' ? [] : [{ name: title ?? path.slice(1), url: canonical }])];
+const graph = [
+  { '@type': 'WebSite', '@id': `${SITE}/#website`, url: SITE, name: NAME, description: `${NAME}: ${TAGLINE}`, inLanguage: 'en', publisher: { '@id': `${SITE}/#sunny` } },
+  personLd,
+  { '@type': 'BreadcrumbList', itemListElement: autoCrumbs.map((c, i) => ({ '@type': 'ListItem', position: i + 1, name: c.name, item: c.url })) },
+  ...(jsonld ? (Array.isArray(jsonld) ? jsonld : [jsonld]) : []),
+];
+const ld = JSON.stringify({ '@context': 'https://schema.org', '@graph': graph });
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>{full}</title>
+  <meta name="description" content={description} />
+  <meta name="author" content={NAME} />
+  <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1" />
+  <link rel="canonical" href={canonical} />
+  <meta property="og:site_name" content={NAME} />
+  <meta property="og:type" content={type} />
+  <meta property="og:title" content={full} />
+  <meta property="og:description" content={description} />
+  <meta property="og:url" content={canonical} />
+  <meta property="og:locale" content="en_IN" />
+  {published && <meta property="article:published_time" content={published.toISOString()} />}
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content={full} />
+  <meta name="twitter:description" content={description} />
+  <link rel="alternate" type="application/rss+xml" title={`${NAME} blog`} href="/rss.xml" />
+  <link rel="sitemap" href="/sitemap-index.xml" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2714%27 fill=%27%2317171c%27/%3E%3Ctext x=%2732%27 y=%2745%27 font-family=%27Georgia%27 font-weight=%27700%27 font-size=%2740%27 text-anchor=%27middle%27 fill=%27%23e4572e%27%3Es%3C/text%3E%3C/svg%3E" />
+  <script type="application/ld+json" set:html={ld} />
+  <script type="speculationrules">{"prerender":[{"where":{"href_matches":"/*"},"eagerness":"moderate"}]}</script>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="nav">
+    <div class="wrap">
+      <a class="logo" href="/" aria-label="Sunny Rana home">sunny<b>.</b></a>
+      <nav class="links" aria-label="Main">
+        {nav.map(([href, label]) => <a href={href} aria-current={(href === '/' ? path === '/' : path.startsWith(href)) ? 'page' : undefined} class={(href === '/' ? path === '/' : path.startsWith(href)) ? 'on' : ''}>{label}</a>)}
+      </nav>
+    </div>
+  </header>
+  <main id="content"><slot /></main>
+  <footer>
+    <div class="wrap">
+      <nav aria-label="Footer">
+        <a href={GITHUB} rel="me noopener">GitHub</a>
+        <a href={LINKEDIN} rel="me noopener">LinkedIn</a>
+        <a href={`mailto:${EMAIL}`}>Email</a>
+        <a href="/rss.xml">RSS</a>
+        <a href="/llms.txt">llms.txt</a>
+      </nav>
+      <div class="mono">{NAME} · Bengaluru, India · heyrana.in</div>
+    </div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,23 @@
+---
+import Base from '../layouts/Base.astro';
+import { getCollection } from 'astro:content';
+const items = (await getCollection('achievements')).sort((a, b) => +b.data.date - +a.data.date);
+const fallback = (d: Date) => d.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
+---
+<Base title="Career journey and milestones" description="Sunny Rana's career, ventures, builds and releases: InfinityX Innovation, Flo Mobility, Ossus Biorenewables, WeekCode, Ceptrix and his first song.">
+  <div class="page-title wrap">
+    <h1>Career journey</h1>
+    <p>Jobs, ventures, builds and releases. Newest at the top.</p>
+  </div>
+  <section class="section wrap">
+    <div class="timeline">
+      {items.map((a) => (
+        <div class="tl">
+          <div class="when">{a.data.label ?? fallback(a.data.date)} · {a.data.category}</div>
+          <h3>{a.data.title}</h3>
+          <p>{a.data.summary}</p>
+        </div>
+      ))}
+    </div>
+  </section>
+</Base>

@@ -1,0 +1,8 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: SAMEORIGIN
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'inline-speculation-rules'; base-uri 'none'; form-action 'none'
+/favicon.svg
+  Cache-Control: public, max-age=31536000, immutable

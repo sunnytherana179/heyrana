@@ -1,0 +1,9 @@
+---
+const { post } = Astro.props;
+const d = post.data.date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+---
+<a class="card" href={`/blog/${post.id}`}>
+  <div class="meta"><span>{d}</span>{post.data.tags.map((t) => <span class="tag">#{t}</span>)}</div>
+  <h3>{post.data.title}</h3>
+  <p>{post.data.description}</p>
+</a>
