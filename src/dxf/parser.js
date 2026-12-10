@@ -95,6 +95,17 @@
     }
     out.push(fp[(n - 1) * 2], fp[(n - 1) * 2 + 1]); return out;
   }
+  var OCS_TYPES = { CIRCLE: 1, ARC: 1, LWPOLYLINE: 1, POLYLINE: 1, TEXT: 1, ATTRIB: 1, INSERT: 1 };
+  // DXF "arbitrary axis" rule: entities stored with an extrusion direction other than +Z (common in CAD flat patterns, often -Z = mirrored in X)
+  function ocsMat(g) {
+    var nx = num(g, 210, 0), ny = num(g, 220, 0), nz = num(g, 230, 1); var L = Math.sqrt(nx * nx + ny * ny + nz * nz);
+    if (!L || !isFinite(L)) return null; nx /= L; ny /= L; nz /= L; if (Math.abs(nx) < 1e-9 && Math.abs(ny) < 1e-9 && nz > 0) return null;
+    var ax, ay, az, bx, by, bz;
+    if (Math.abs(nx) < 1 / 64 && Math.abs(ny) < 1 / 64) { ax = nz; ay = 0; az = -nx; } else { ax = -ny; ay = nx; az = 0; } // Wy x N or Wz x N
+    var al = Math.sqrt(ax * ax + ay * ay + az * az); ax /= al; ay /= al; az /= al;
+    bx = ny * az - nz * ay; by = nz * ax - nx * az; bz = nx * ay - ny * ax; // N x Ax
+    return [ax, ay, bx, by, 0, 0];
+  }
   function cleanMText(s) {
     return s.replace(/\\P/g, '\n').replace(/\\[fFcCHhWwQqTtAaLlOoKk][^;]*;/g, '').replace(/\\[Ss]([^;^]*)[\^\/#]([^;]*);/g, '$1/$2')
       .replace(/\\~/g, ' ').replace(/\\\\/g, '\\').replace(/[{}]/g, '').replace(/%%[cC]/g, 'Ø').replace(/%%[dD]/g, '°').replace(/%%[pP]/g, '±');
@@ -157,22 +168,23 @@
         else if (c62 === 256) color = ctx.layer && (first(g, 8, '0') || '0').trim() === '0' ? ctx.layerColor : lay.color;
         else if (c62 === 0) color = ctx.color || lay.color; else color = aci(c62);
         stats[t] = (stats[t] || 0) + 1;
+        var oc = OCS_TYPES[t] ? ocsMat(g) : null, M = oc ? mul(m, oc) : m;
         var x, y, k;
         switch (t) {
           case 'LINE': emitPath([num(g, 10, 0), num(g, 20, 0), num(g, 11, 0), num(g, 21, 0)], false, lname, color, m, { k: 'LINE' }); break;
-          case 'CIRCLE': arcPts(num(g, 10, 0), num(g, 20, 0), num(g, 40, 0), 0, 2 * Math.PI, pts, 360 / 96 * D2R); emitPath(pts, false, lname, color, m, { k: 'CIRCLE', c: [num(g, 10, 0), num(g, 20, 0)], r: num(g, 40, 0) }); break;
-          case 'ARC': { var a0 = num(g, 50, 0) * D2R, a1 = num(g, 51, 360) * D2R; if (a1 <= a0) a1 += 2 * Math.PI; arcPts(num(g, 10, 0), num(g, 20, 0), num(g, 40, 0), a0, a1, pts); emitPath(pts, false, lname, color, m, { k: 'ARC', c: [num(g, 10, 0), num(g, 20, 0)], r: num(g, 40, 0), sw: (a1 - a0) / D2R }); break; }
+          case 'CIRCLE': arcPts(num(g, 10, 0), num(g, 20, 0), num(g, 40, 0), 0, 2 * Math.PI, pts, 360 / 96 * D2R); emitPath(pts, false, lname, color, M, { k: 'CIRCLE', c: [num(g, 10, 0), num(g, 20, 0)], r: num(g, 40, 0) }); break;
+          case 'ARC': { var a0 = num(g, 50, 0) * D2R, a1 = num(g, 51, 360) * D2R; if (a1 <= a0) a1 += 2 * Math.PI; arcPts(num(g, 10, 0), num(g, 20, 0), num(g, 40, 0), a0, a1, pts); emitPath(pts, false, lname, color, M, { k: 'ARC', c: [num(g, 10, 0), num(g, 20, 0)], r: num(g, 40, 0), sw: (a1 - a0) / D2R }); break; }
           case 'LWPOLYLINE': {
             var vs = []; for (k = 0; k < g.length; k++) { var cd = g[k][0]; if (cd === 10) vs.push({ x: parseFloat(g[k][1]), y: 0, b: 0 }); else if (cd === 20 && vs.length) vs[vs.length - 1].y = parseFloat(g[k][1]); else if (cd === 42 && vs.length) vs[vs.length - 1].b = parseFloat(g[k][1]); }
             closed = (num(g, 70, 0) & 1) === 1; if (vs.length) { pts.push(vs[0].x, vs[0].y); for (k = 1; k < vs.length; k++) bulgeSeg(vs[k - 1].x, vs[k - 1].y, vs[k].x, vs[k].y, vs[k - 1].b, pts);
               if (closed) bulgeSeg(vs[vs.length - 1].x, vs[vs.length - 1].y, vs[0].x, vs[0].y, vs[vs.length - 1].b, pts); }
-            emitPath(pts, false, lname, color, m, { k: 'POLYLINE' }); break; }
+            emitPath(pts, false, lname, color, M, { k: 'POLYLINE' }); break; }
           case 'POLYLINE': {
             var fl = num(g, 70, 0); if (fl & 16 || fl & 64) { unsupported['POLYLINE (3D mesh)'] = 1; break; }
             var pv = r.verts.filter(function (v) { return !(num(v.g, 70, 0) & 16); }).map(function (v) { return { x: num(v.g, 10, 0), y: num(v.g, 20, 0), b: num(v.g, 42, 0) }; });
             closed = (fl & 1) === 1; if (pv.length) { pts.push(pv[0].x, pv[0].y); for (k = 1; k < pv.length; k++) bulgeSeg(pv[k - 1].x, pv[k - 1].y, pv[k].x, pv[k].y, pv[k - 1].b, pts);
               if (closed) bulgeSeg(pv[pv.length - 1].x, pv[pv.length - 1].y, pv[0].x, pv[0].y, pv[pv.length - 1].b, pts); }
-            emitPath(pts, false, lname, color, m, { k: 'POLYLINE' }); break; }
+            emitPath(pts, false, lname, color, M, { k: 'POLYLINE' }); break; }
           case 'ELLIPSE': {
             var cx = num(g, 10, 0), cy = num(g, 20, 0), mx = num(g, 11, 1), my = num(g, 21, 0), ratio = num(g, 40, 1), p0 = num(g, 41, 0), p1 = num(g, 42, 2 * Math.PI);
             if (p1 <= p0) p1 += 2 * Math.PI; var n = Math.max(16, Math.ceil((p1 - p0) / (3 * D2R)));
@@ -190,8 +202,8 @@
             var s = t === 'MTEXT' ? cleanMText(all(g, 3).join('') + (first(g, 1, '') || '')) : (first(g, 1, '') || '').replace(/%%[cC]/g, 'Ø').replace(/%%[dD]/g, '°').replace(/%%[pP]/g, '±');
             if (!s.trim()) break; x = num(g, 10, 0); y = num(g, 20, 0);
             var rot = t === 'MTEXT' && first(g, 11) !== undefined ? Math.atan2(num(g, 21, 0), num(g, 11, 1)) : num(g, 50, 0) * D2R;
-            var hh = num(g, 40, 1), sc = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) || 1, ang = Math.atan2(m[1], m[0]);
-            texts.push({ s: s, x: m[0] * x + m[2] * y + m[4], y: m[1] * x + m[3] * y + m[5], h: hh * sc, r: rot + ang, l: lname, c: color });
+            var hh = num(g, 40, 1), sc = Math.sqrt(Math.abs(M[0] * M[3] - M[1] * M[2])) || 1, ang = Math.atan2(M[1], M[0]);
+            texts.push({ s: s, x: M[0] * x + M[2] * y + M[4], y: M[1] * x + M[3] * y + M[5], h: hh * sc, r: rot + ang, l: lname, c: color });
             break; }
           case 'INSERT': case 'DIMENSION': {
             var bn = (first(g, 2, '') || '').trim(), blk = blocks[bn]; if (!blk) { if (t === 'INSERT') unsupported['INSERT (missing block)'] = 1; break; }
@@ -202,7 +214,7 @@
             for (var rr = 0; rr < Math.max(1, rows); rr++) for (var cc2 = 0; cc2 < Math.max(1, cols); cc2++) {
               var ox = cc2 * cs, oy = rr * rs, cr = Math.cos(ro * D2R), sr = Math.sin(ro * D2R);
               var mm = t === 'INSERT' ? insertMat(ix + ox * cr - oy * sr, iy + ox * sr + oy * cr, sx, sy, ro, blk.bx, blk.by) : I;
-              run(blk.ents, mul(m, mm), sub, depth + 1);
+              run(blk.ents, mul(M, mm), sub, depth + 1);
             }
             break; }
           case 'POINT': break;
