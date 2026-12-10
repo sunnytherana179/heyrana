@@ -14,6 +14,9 @@
 .dxdrop[hidden]{display:none}
 .dxdrop button{font:inherit;padding:6px 14px;border:1px solid #1a1a1a;border-radius:5px;background:#1a1a1a;color:#fff;cursor:pointer}
 .dxstage.over .dxdrop{background:#eef3ff}
+.dxerr{position:absolute;left:12px;right:12px;top:12px;padding:10px 12px;border:1px solid #e4572e;background:#fff3ef;color:#7a1d05;border-radius:6px;font-size:13px;z-index:2}
+.dxerr[hidden]{display:none}
+.dxside dl#dxsel dt:only-child{grid-column:1/-1;color:var(--m)}
 .dxstatus{position:absolute;left:0;right:0;bottom:0;padding:4px 10px;font:12px ui-monospace,Menlo,Consolas,monospace;color:#444;background:rgba(255,255,255,.85);pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dxstage.dark .dxstatus{background:rgba(17,17,17,.85);color:#ccc}
 .dxside{width:230px;border-left:1px solid var(--b);overflow:auto;padding:10px;background:#fafafa;font-size:13px}
@@ -30,7 +33,8 @@
   <div class="dxbar">
     <label class="dxbtn">Open DXF<input type="file" id="dxfile" accept=".dxf,.DXF" hidden></label>
     <button id="dxfit" type="button">Fit</button>
-    <button id="dxmeasure" type="button" aria-pressed="false">Measure</button>
+    <button id="dxmeasure" type="button" aria-pressed="false" title="Click two points to measure (M)">Measure</button>
+    <button id="dxbox" type="button" aria-pressed="false" title="Show overall width and height">Overall size</button>
     <button id="dxbg" type="button" aria-pressed="false">Dark canvas</button>
     <button id="dxpng" type="button">Save PNG</button>
     <span class="dxname" id="dxname"></span>
@@ -39,8 +43,9 @@
     <div class="dxstage" id="dxstage">
       <canvas id="dxcanvas" aria-label="DXF drawing"></canvas>
       <div class="dxdrop" id="dxdrop"><p><b>Drop a .dxf file here</b><br>or use Open DXF. Your file never leaves your computer.</p><button id="dxsample" type="button">Try a sample drawing</button></div>
+      <div class="dxerr" id="dxerr" role="alert" hidden></div>
       <div class="dxstatus" id="dxstatus"></div>
     </div>
-    <aside class="dxside" id="dxside"><h3>Drawing</h3><dl id="dxinfo"><dt>Nothing open</dt><dd></dd></dl><h3>Layers</h3><div class="dxlayb"><button id="dxall" type="button">all</button><button id="dxnone" type="button">none</button></div><div id="dxlayers"></div></aside>
+    <aside class="dxside" id="dxside"><h3>Drawing</h3><dl id="dxinfo"><dt>Nothing open</dt><dd></dd></dl><h3>Selected</h3><dl id="dxsel"><dt>Click any line, circle or shape to see its size.</dt><dd></dd></dl><h3>Layers</h3><div class="dxlayb"><button id="dxall" type="button">all</button><button id="dxnone" type="button">none</button></div><div id="dxlayers"></div></aside>
   </div>
 </div>

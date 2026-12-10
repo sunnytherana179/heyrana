@@ -132,7 +132,7 @@
     var paths = [], texts = [], stats = {}, unsupported = {}, bb = [Infinity, Infinity, -Infinity, -Infinity], budget = 4000000;
     function layerOf(name) { return layers[name] || (layers[name] = { name: name, color: 'fg', off: false }); }
 
-    function emitPath(pts, closed, layer, color, m) {
+    function emitPath(pts, closed, layer, color, m, meta) {
       if (pts.length < 4 || budget < 0) return;
       var o = new Float64Array(pts.length + (closed ? 2 : 0)), x, y, k, mnx = Infinity, mny = Infinity, mxx = -Infinity, mxy = -Infinity;
       for (k = 0; k < pts.length; k += 2) {
@@ -143,7 +143,9 @@
       if (!isFinite(mnx + mny + mxx + mxy)) return;
       budget -= o.length;
       if (mnx < bb[0]) bb[0] = mnx; if (mny < bb[1]) bb[1] = mny; if (mxx > bb[2]) bb[2] = mxx; if (mxy > bb[3]) bb[3] = mxy;
-      paths.push({ l: layer, c: color, p: o, b: [mnx, mny, mxx, mxy] });
+      var mt = meta || { k: 'PATH' }; mt.cl = closed || (o.length > 5 && o[0] === o[o.length - 2] && o[1] === o[o.length - 1]);
+      if (mt.c) { var cx0 = mt.c[0], cy0 = mt.c[1]; mt.c = [m[0] * cx0 + m[2] * cy0 + m[4], m[1] * cx0 + m[3] * cy0 + m[5]]; mt.r *= Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) || 1; }
+      paths.push({ l: layer, c: color, p: o, b: [mnx, mny, mxx, mxy], m: mt });
     }
 
     function run(list, m, ctx, depth) {
@@ -157,30 +159,30 @@
         stats[t] = (stats[t] || 0) + 1;
         var x, y, k;
         switch (t) {
-          case 'LINE': emitPath([num(g, 10, 0), num(g, 20, 0), num(g, 11, 0), num(g, 21, 0)], false, lname, color, m); break;
-          case 'CIRCLE': arcPts(num(g, 10, 0), num(g, 20, 0), num(g, 40, 0), 0, 2 * Math.PI, pts, 360 / 96 * D2R); emitPath(pts, false, lname, color, m); break;
-          case 'ARC': { var a0 = num(g, 50, 0) * D2R, a1 = num(g, 51, 360) * D2R; if (a1 <= a0) a1 += 2 * Math.PI; arcPts(num(g, 10, 0), num(g, 20, 0), num(g, 40, 0), a0, a1, pts); emitPath(pts, false, lname, color, m); break; }
+          case 'LINE': emitPath([num(g, 10, 0), num(g, 20, 0), num(g, 11, 0), num(g, 21, 0)], false, lname, color, m, { k: 'LINE' }); break;
+          case 'CIRCLE': arcPts(num(g, 10, 0), num(g, 20, 0), num(g, 40, 0), 0, 2 * Math.PI, pts, 360 / 96 * D2R); emitPath(pts, false, lname, color, m, { k: 'CIRCLE', c: [num(g, 10, 0), num(g, 20, 0)], r: num(g, 40, 0) }); break;
+          case 'ARC': { var a0 = num(g, 50, 0) * D2R, a1 = num(g, 51, 360) * D2R; if (a1 <= a0) a1 += 2 * Math.PI; arcPts(num(g, 10, 0), num(g, 20, 0), num(g, 40, 0), a0, a1, pts); emitPath(pts, false, lname, color, m, { k: 'ARC', c: [num(g, 10, 0), num(g, 20, 0)], r: num(g, 40, 0), sw: (a1 - a0) / D2R }); break; }
           case 'LWPOLYLINE': {
             var vs = []; for (k = 0; k < g.length; k++) { var cd = g[k][0]; if (cd === 10) vs.push({ x: parseFloat(g[k][1]), y: 0, b: 0 }); else if (cd === 20 && vs.length) vs[vs.length - 1].y = parseFloat(g[k][1]); else if (cd === 42 && vs.length) vs[vs.length - 1].b = parseFloat(g[k][1]); }
             closed = (num(g, 70, 0) & 1) === 1; if (vs.length) { pts.push(vs[0].x, vs[0].y); for (k = 1; k < vs.length; k++) bulgeSeg(vs[k - 1].x, vs[k - 1].y, vs[k].x, vs[k].y, vs[k - 1].b, pts);
               if (closed) bulgeSeg(vs[vs.length - 1].x, vs[vs.length - 1].y, vs[0].x, vs[0].y, vs[vs.length - 1].b, pts); }
-            emitPath(pts, false, lname, color, m); break; }
+            emitPath(pts, false, lname, color, m, { k: 'POLYLINE' }); break; }
           case 'POLYLINE': {
             var fl = num(g, 70, 0); if (fl & 16 || fl & 64) { unsupported['POLYLINE (3D mesh)'] = 1; break; }
             var pv = r.verts.filter(function (v) { return !(num(v.g, 70, 0) & 16); }).map(function (v) { return { x: num(v.g, 10, 0), y: num(v.g, 20, 0), b: num(v.g, 42, 0) }; });
             closed = (fl & 1) === 1; if (pv.length) { pts.push(pv[0].x, pv[0].y); for (k = 1; k < pv.length; k++) bulgeSeg(pv[k - 1].x, pv[k - 1].y, pv[k].x, pv[k].y, pv[k - 1].b, pts);
               if (closed) bulgeSeg(pv[pv.length - 1].x, pv[pv.length - 1].y, pv[0].x, pv[0].y, pv[pv.length - 1].b, pts); }
-            emitPath(pts, false, lname, color, m); break; }
+            emitPath(pts, false, lname, color, m, { k: 'POLYLINE' }); break; }
           case 'ELLIPSE': {
             var cx = num(g, 10, 0), cy = num(g, 20, 0), mx = num(g, 11, 1), my = num(g, 21, 0), ratio = num(g, 40, 1), p0 = num(g, 41, 0), p1 = num(g, 42, 2 * Math.PI);
             if (p1 <= p0) p1 += 2 * Math.PI; var n = Math.max(16, Math.ceil((p1 - p0) / (3 * D2R)));
             for (k = 0; k <= n; k++) { var tt = p0 + (p1 - p0) * k / n, ct = Math.cos(tt), st = Math.sin(tt); pts.push(cx + mx * ct - my * ratio * st, cy + my * ct + mx * ratio * st); }
-            emitPath(pts, false, lname, color, m); break; }
+            emitPath(pts, false, lname, color, m, { k: 'ELLIPSE' }); break; }
           case 'SPLINE': {
             var cp = [], fp = [], w = [], kn = all(g, 40).map(parseFloat);
             for (k = 0; k < g.length; k++) { var q = g[k]; if (q[0] === 10) cp.push(parseFloat(q[1])); else if (q[0] === 20) cp.push(parseFloat(q[1])); else if (q[0] === 11 || q[0] === 21) fp.push(parseFloat(q[1])); else if (q[0] === 41) w.push(parseFloat(q[1])); }
             var deg = num(g, 71, 3); if (cp.length >= 4 && kn.length) pts = bsplinePts(deg, kn, cp, w.length * 2 === cp.length ? w : null); else pts = fp.length >= 4 ? catmull(fp) : cp;
-            emitPath(pts, false, lname, color, m); break; }
+            emitPath(pts, false, lname, color, m, { k: 'SPLINE' }); break; }
           case 'SOLID': case 'TRACE': case '3DFACE': {
             var P = [10, 11, 13, 12].map(function (cc) { return [num(g, cc, 0), num(g, cc + 10, 0)]; });
             P.forEach(function (pp) { pts.push(pp[0], pp[1]); }); emitPath(pts, true, lname, color, m); break; }
