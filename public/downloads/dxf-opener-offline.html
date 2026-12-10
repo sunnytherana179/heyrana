@@ -380,7 +380,7 @@
   function readFile(f) {
     if (!f) return; if (/\.dwg$/i.test(f.name)) { say('DWG files are not supported. Export or save as DXF first.'); return; }
     f.arrayBuffer().then(function (buf) {
-      var t = new TextDecoder('utf-8').decode(buf); if ((t.match(/�/g) || []).length > 3) { try { t = new TextDecoder('windows-1252').decode(buf); } catch (e) {} }
+      var t = new TextDecoder('utf-8').decode(buf); if ((t.match(/\uFFFD/g) || []).length > 3) { try { t = new TextDecoder('windows-1252').decode(buf); } catch (e) {} }
       load(t, f.name);
     });
   }
@@ -431,7 +431,7 @@
   if (window.ResizeObserver) new ResizeObserver(resize).observe(stage); else window.addEventListener('resize', resize);
   resize();
 
-  if (window.DXF_LOCAL) { fetch('/__file').then(function (r) { if (r.status !== 200) return; var n = r.headers.get('X-Filename') || 'drawing.dxf'; return r.arrayBuffer().then(function (b) { var t = new TextDecoder('utf-8').decode(b); if ((t.match(/�/g) || []).length > 3) { try { t = new TextDecoder('windows-1252').decode(b); } catch (e) {} } load(t, decodeURIComponent(n)); }); }).catch(function () {}); }
+  if (window.DXF_LOCAL) { fetch('/__file').then(function (r) { if (r.status !== 200) return; var n = r.headers.get('X-Filename') || 'drawing.dxf'; return r.arrayBuffer().then(function (b) { var t = new TextDecoder('utf-8').decode(b); if ((t.match(/\uFFFD/g) || []).length > 3) { try { t = new TextDecoder('windows-1252').decode(b); } catch (e) {} } load(t, decodeURIComponent(n)); }); }).catch(function () {}); }
   if (window.DXF_LOCAL) { var ping = function () { fetch('/__ping').catch(function () {}); }; ping(); setInterval(ping, 4000); }
   window.DXFViewer = { load: load };
 })();
