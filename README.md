@@ -31,3 +31,7 @@ Add milestones in `src/content/achievements/`, and projects, products and ideas 
 
 ## GitHub profile
 `github-profile/README.md` is the text for the profile README. Copy it into a public repo named exactly like the GitHub username (`sunnytherana179/sunnytherana179`).
+
+## DXF Opener
+Free DXF viewer: `src/dxf/` (parser + viewer, no dependencies), page `src/pages/dxf.astro`, Windows launcher in `exe/` (Go).
+Rebuild the .exe and the offline page with `sh exe/build.sh` (needs Node and Go), then commit `public/downloads/`.

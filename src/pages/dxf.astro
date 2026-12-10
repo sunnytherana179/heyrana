@@ -1,0 +1,58 @@
+---
+import Base from '../layouts/Base.astro';
+import appHtml from '../dxf/app.html?raw';
+import parserJs from '../dxf/parser.js?raw';
+import viewerJs from '../dxf/viewer.js?raw';
+import { readFileSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { SITE } from '../consts';
+const exePath = new URL('../../public/downloads/dxf-opener.exe', import.meta.url);
+const sha = createHash('sha256').update(readFileSync(exePath)).digest('hex');
+const mb = (statSync(exePath).size / 1048576).toFixed(1);
+const csp = "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'";
+---
+<Base
+  title="Free DXF Opener: view and measure DXF files online"
+  description="Free DXF viewer that runs in your browser or as a Windows app. Open, pan, zoom, measure and inspect DXF files with layers. No upload, no sign-up."
+  csp={csp}
+  jsonld={{
+    '@type': 'SoftwareApplication',
+    '@id': `${SITE}/dxf#app`,
+    name: 'DXF Opener',
+    url: `${SITE}/dxf`,
+    applicationCategory: 'DesignApplication',
+    operatingSystem: 'Web browser, Windows 10, Windows 11',
+    description: 'Free DXF viewer. Opens ASCII DXF files in the browser or as a small Windows app, with pan, zoom, layers and a measure tool. Files are never uploaded.',
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'INR' },
+    downloadUrl: `${SITE}/downloads/dxf-opener.exe`,
+    author: { '@id': `${SITE}/#sunny` },
+    isAccessibleForFree: true,
+  }}
+>
+  <div class="wrap">
+    <h1>Free DXF Opener</h1>
+    <p class="lead">View, measure and inspect DXF files. Free, private, no sign-up. Runs in your browser or as a Windows app.</p>
+  </div>
+  <div class="dxfwide" set:html={appHtml}></div>
+  <div class="wrap">
+    <h2>Download</h2>
+    <ul class="plain">
+      <li><span><a href="/downloads/dxf-opener.exe" download>DXF Opener for Windows (.exe)</a> <span class="d">Windows 10 and 11, 64-bit, {mb} MB. Double-click it, or right-click a .dxf, choose Open with, and pick this file.</span></span></li>
+      <li><span><a href="/downloads/dxf-opener-offline.html" download>Offline web page (.html)</a> <span class="d">Works on Mac, Linux and any browser with no internet. Save it and open it.</span></span></li>
+    </ul>
+    <p class="d" style="font-size:.85rem;color:var(--mute);word-break:break-all">SHA-256 of the .exe: {sha}</p>
+    <p style="font-size:.9rem;color:var(--mute)">The Windows app is not code-signed yet, so Windows may warn you the first time. Choose "More info", then "Run anyway", and compare the SHA-256 above if you want to be sure.</p>
+
+    <h2>What it opens</h2>
+    <p>ASCII DXF files with lines, polylines (with arcs), circles, arcs, ellipses, splines, text, blocks and dimensions. Binary DXF and DWG are not supported, so use Save As DXF first. Hatches, leaders and 3D solids are not drawn, and the Drawing panel lists anything skipped.</p>
+
+    <h2>Privacy</h2>
+    <p>The file is read inside your browser and never uploaded. This page makes no network requests while you use it.</p>
+
+    <h2>Keys</h2>
+    <p>Scroll to zoom, drag to pan, double-click or <b>F</b> to fit, <b>M</b> for the measure tool, <b>Esc</b> to stop measuring.</p>
+
+    <p>Read the <a href="/blog/dxf-opener">announcement post</a>. Something didn't open right? Email me the file.</p>
+  </div>
+  <script is:inline set:html={parserJs + '\n' + viewerJs}></script>
+</Base>

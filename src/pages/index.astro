@@ -15,6 +15,13 @@ const posts = (await getCollection('blog', (p) => !p.data.draft)).sort((a, b) =>
 
     <p><a href="/work">Projects and skills</a> · <a href="/ideas">Ideas</a> · <a href="/achievements">Career journey</a></p>
 
+    <h2>Featured</h2>
+    <a class="pin" href="/dxf">
+      <strong>DXF Opener</strong><span class="badge">Free</span>
+      <p>Free DXF viewer for the web and Windows. Open, measure and inspect DXF files, with no upload and no sign-up.</p>
+      <div class="m"><span>JavaScript · Go</span><span>Web app</span><span>Windows .exe</span></div>
+    </a>
+
     <h2>Music</h2>
     <p>My first song, <a href={SPOTIFY} rel="noopener">Tum Aur Hum</a>, is out on Spotify and other streaming apps. <a href="/music">More</a>.</p>
 

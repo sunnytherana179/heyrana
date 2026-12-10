@@ -1,0 +1,439 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Free DXF Opener</title>
+<style>html,body{margin:0;height:100%;background:#fff}body{padding:10px;box-sizing:border-box}.dxfapp{height:calc(100vh - 20px)!important;max-height:none!important}</style></head>
+<body><style>
+.dxfapp{--b:#d9d9d9;--m:#666;display:flex;flex-direction:column;height:min(78vh,820px);min-height:420px;border:1px solid var(--b);border-radius:6px;overflow:hidden;background:#fff;font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#1a1a1a}
+.dxbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px;border-bottom:1px solid var(--b);background:#fafafa}
+.dxbar button,.dxbtn{font:inherit;padding:5px 11px;border:1px solid #bbb;border-radius:5px;background:#fff;color:#1a1a1a;cursor:pointer}
+.dxbar button:hover,.dxbtn:hover{border-color:#1a1a1a}
+.dxbar button[aria-pressed=true]{background:#1a1a1a;color:#fff;border-color:#1a1a1a}
+.dxname{margin-left:auto;color:var(--m);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:40%}
+.dxmain{display:flex;flex:1;min-height:0}
+.dxstage{position:relative;flex:1;min-width:0;touch-action:none;cursor:grab;background:#fff}
+.dxstage.dark{background:#111}
+.dxstage.measuring{cursor:crosshair}
+.dxstage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.dxdrop{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;color:var(--m);background:rgba(255,255,255,.9);padding:20px}
+.dxdrop[hidden]{display:none}
+.dxdrop button{font:inherit;padding:6px 14px;border:1px solid #1a1a1a;border-radius:5px;background:#1a1a1a;color:#fff;cursor:pointer}
+.dxstage.over .dxdrop{background:#eef3ff}
+.dxstatus{position:absolute;left:0;right:0;bottom:0;padding:4px 10px;font:12px ui-monospace,Menlo,Consolas,monospace;color:#444;background:rgba(255,255,255,.85);pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dxstage.dark .dxstatus{background:rgba(17,17,17,.85);color:#ccc}
+.dxside{width:230px;border-left:1px solid var(--b);overflow:auto;padding:10px;background:#fafafa;font-size:13px}
+.dxside h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--m);margin:0 0 6px}
+.dxside dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:0 0 14px}
+.dxside dt{color:var(--m)}.dxside dd{margin:0;text-align:right;word-break:break-word}
+.dxlay{display:flex;align-items:center;gap:6px;padding:2px 0;cursor:pointer}
+.dxlay i{width:11px;height:11px;border-radius:2px;border:1px solid #888;flex:none}
+.dxlay span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dxlay em{font-style:normal;color:var(--m)}
+.dxlayb{display:flex;gap:8px;margin-bottom:6px}.dxlayb button{font:inherit;font-size:12px;border:0;background:none;color:#1b4fd8;cursor:pointer;padding:0;text-decoration:underline}
+@media(max-width:720px){.dxmain{flex-direction:column}.dxside{width:auto;max-height:34%;border-left:0;border-top:1px solid var(--b)}.dxname{display:none}}
+</style>
+<div class="dxfapp" id="dxfapp">
+  <div class="dxbar">
+    <label class="dxbtn">Open DXF<input type="file" id="dxfile" accept=".dxf,.DXF" hidden></label>
+    <button id="dxfit" type="button">Fit</button>
+    <button id="dxmeasure" type="button" aria-pressed="false">Measure</button>
+    <button id="dxbg" type="button" aria-pressed="false">Dark canvas</button>
+    <button id="dxpng" type="button">Save PNG</button>
+    <span class="dxname" id="dxname"></span>
+  </div>
+  <div class="dxmain">
+    <div class="dxstage" id="dxstage">
+      <canvas id="dxcanvas" aria-label="DXF drawing"></canvas>
+      <div class="dxdrop" id="dxdrop"><p><b>Drop a .dxf file here</b><br>or use Open DXF. Your file never leaves your computer.</p><button id="dxsample" type="button">Try a sample drawing</button></div>
+      <div class="dxstatus" id="dxstatus"></div>
+    </div>
+    <aside class="dxside" id="dxside"><h3>Drawing</h3><dl id="dxinfo"><dt>Nothing open</dt><dd></dd></dl><h3>Layers</h3><div class="dxlayb"><button id="dxall" type="button">all</button><button id="dxnone" type="button">none</button></div><div id="dxlayers"></div></aside>
+  </div>
+</div>
+
+<script>window.DXF_LOCAL=true;</script>
+<script>/* DXF parser (ASCII). Produces flat polylines + text for fast canvas drawing. No dependencies. */
+(function (root) {
+  'use strict';
+  var D2R = Math.PI / 180;
+  var UNITS = { 0: 'units', 1: 'in', 2: 'ft', 3: 'mi', 4: 'mm', 5: 'cm', 6: 'm', 7: 'km', 8: 'µin', 9: 'mil', 10: 'yd', 14: 'dm' };
+
+  function aci(n) {
+    n = Math.abs(n | 0);
+    var base = { 1: '#ff0000', 2: '#ffff00', 3: '#00ff00', 4: '#00ffff', 5: '#0000ff', 6: '#ff00ff', 7: 'fg', 8: '#808080', 9: '#c0c0c0' };
+    if (base[n]) return base[n];
+    if (n >= 250 && n <= 255) return ['#333333', '#5b5b5b', '#848484', '#adadad', '#d6d6d6', '#ffffff'][n - 250];
+    if (n >= 10 && n <= 249) {
+      var hue = Math.floor((n - 10) / 10) * 15, i = (n - 10) % 10;
+      var s = i % 2 ? 0.5 : 1, v = [1, 1, 0.65, 0.65, 0.5, 0.5, 0.3, 0.3, 0.15, 0.15][i];
+      return hsv(hue, s, v);
+    }
+    return 'fg';
+  }
+  function hsv(h, s, v) {
+    var c = v * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = v - c, r = 0, g = 0, b = 0;
+    if (h < 60) { r = c; g = x; } else if (h < 120) { r = x; g = c; } else if (h < 180) { g = c; b = x; }
+    else if (h < 240) { g = x; b = c; } else if (h < 300) { r = x; b = c; } else { r = c; b = x; }
+    function t(q) { return ('0' + Math.round((q + m) * 255).toString(16)).slice(-2); }
+    return '#' + t(r) + t(g) + t(b);
+  }
+
+  function records(text) {
+    var lines = text.split(/\r\n|\n|\r/), recs = [], cur = null;
+    for (var i = 0; i + 1 < lines.length; i += 2) {
+      var code = parseInt(lines[i], 10);
+      if (isNaN(code)) { i--; continue; }
+      var val = lines[i + 1];
+      if (code === 0) { cur = { t: val.trim(), g: [] }; recs.push(cur); }
+      else if (cur) cur.g.push([code, val]);
+    }
+    return recs;
+  }
+  function first(g, c, d) { for (var i = 0; i < g.length; i++) if (g[i][0] === c) return g[i][1]; return d; }
+  function num(g, c, d) { var v = first(g, c); if (v === undefined) return d; var n = parseFloat(v); return isNaN(n) ? d : n; }
+  function all(g, c) { var o = []; for (var i = 0; i < g.length; i++) if (g[i][0] === c) o.push(g[i][1]); return o; }
+
+  // 2D affine [a,b,c,d,e,f]: x' = a*x + c*y + e ; y' = b*x + d*y + f
+  var I = [1, 0, 0, 1, 0, 0];
+  function mul(p, q) { // apply q first, then p
+    return [p[0] * q[0] + p[2] * q[1], p[1] * q[0] + p[3] * q[1], p[0] * q[2] + p[2] * q[3], p[1] * q[2] + p[3] * q[3],
+      p[0] * q[4] + p[2] * q[5] + p[4], p[1] * q[4] + p[3] * q[5] + p[5]];
+  }
+  function insertMat(x, y, sx, sy, rot, bx, by) {
+    var c = Math.cos(rot * D2R), s = Math.sin(rot * D2R);
+    return mul([1, 0, 0, 1, x, y], mul([c, s, -s, c, 0, 0], mul([sx, 0, 0, sy, 0, 0], [1, 0, 0, 1, -bx, -by])));
+  }
+
+  function arcPts(cx, cy, r, a0, a1, out, step) {
+    var sweep = a1 - a0, n = Math.max(2, Math.ceil(Math.abs(sweep) / (step || 3 * D2R)));
+    for (var i = 0; i <= n; i++) { var a = a0 + sweep * i / n; out.push(cx + r * Math.cos(a), cy + r * Math.sin(a)); }
+  }
+  function bulgeSeg(x1, y1, x2, y2, b, out) { // appends points after (x1,y1) up to and including (x2,y2)
+    var dx = x2 - x1, dy = y2 - y1, d = Math.sqrt(dx * dx + dy * dy);
+    if (!b || d === 0) { out.push(x2, y2); return; }
+    var theta = 4 * Math.atan(b), off = (d / 2) * (1 - b * b) / (2 * b);
+    var cx = (x1 + x2) / 2 + (-dy / d) * off, cy = (y1 + y2) / 2 + (dx / d) * off;
+    var r = Math.hypot(x1 - cx, y1 - cy), a1 = Math.atan2(y1 - cy, x1 - cx);
+    var n = Math.max(2, Math.ceil(Math.abs(theta) / (3 * D2R)));
+    for (var i = 1; i <= n; i++) { var a = a1 + theta * i / n; out.push(cx + r * Math.cos(a), cy + r * Math.sin(a)); }
+    out[out.length - 2] = x2; out[out.length - 1] = y2;
+  }
+  function bsplinePts(deg, knots, cps, w, closedFlag) {
+    var n = cps.length / 2, p = deg, out = [];
+    if (n < 2) return cps.slice();
+    if (!knots || knots.length !== n + p + 1) { // fall back to clamped uniform
+      knots = []; for (var k = 0; k < n + p + 1; k++) knots.push(k < p + 1 ? 0 : (k > n - 1 ? n - p : k - p));
+    }
+    var t0 = knots[p], t1 = knots[n], samples = Math.max(24, n * 12);
+    for (var s = 0; s <= samples; s++) {
+      var t = t0 + (t1 - t0) * s / samples; if (s === samples) t = t1 - 1e-9;
+      var span = p; while (span < n - 1 && t >= knots[span + 1]) span++;
+      var dx = [], dy = [], dw = [];
+      for (var j = 0; j <= p; j++) { var idx = span - p + j, wt = w && w[idx] ? w[idx] : 1; dx.push(cps[idx * 2] * wt); dy.push(cps[idx * 2 + 1] * wt); dw.push(wt); }
+      for (var r = 1; r <= p; r++) for (var j2 = p; j2 >= r; j2--) {
+        var i2 = span - p + j2, den = knots[i2 + p - r + 1] - knots[i2], al = den === 0 ? 0 : (t - knots[i2]) / den;
+        dx[j2] = (1 - al) * dx[j2 - 1] + al * dx[j2]; dy[j2] = (1 - al) * dy[j2 - 1] + al * dy[j2]; dw[j2] = (1 - al) * dw[j2 - 1] + al * dw[j2];
+      }
+      out.push(dx[p] / dw[p], dy[p] / dw[p]);
+    }
+    return out;
+  }
+  function catmull(fp) { // smooth curve through fit points
+    var n = fp.length / 2, out = [], i, k, a, b, c, d, t, t2, t3;
+    if (n < 3) return fp.slice();
+    for (i = 0; i < n - 1; i++) {
+      a = Math.max(i - 1, 0); b = i; c = i + 1; d = Math.min(i + 2, n - 1);
+      for (k = 0; k < 16; k++) { t = k / 16; t2 = t * t; t3 = t2 * t;
+        out.push(0.5 * ((2 * fp[b * 2]) + (-fp[a * 2] + fp[c * 2]) * t + (2 * fp[a * 2] - 5 * fp[b * 2] + 4 * fp[c * 2] - fp[d * 2]) * t2 + (-fp[a * 2] + 3 * fp[b * 2] - 3 * fp[c * 2] + fp[d * 2]) * t3),
+                 0.5 * ((2 * fp[b * 2 + 1]) + (-fp[a * 2 + 1] + fp[c * 2 + 1]) * t + (2 * fp[a * 2 + 1] - 5 * fp[b * 2 + 1] + 4 * fp[c * 2 + 1] - fp[d * 2 + 1]) * t2 + (-fp[a * 2 + 1] + 3 * fp[b * 2 + 1] - 3 * fp[c * 2 + 1] + fp[d * 2 + 1]) * t3)); }
+    }
+    out.push(fp[(n - 1) * 2], fp[(n - 1) * 2 + 1]); return out;
+  }
+  function cleanMText(s) {
+    return s.replace(/\\P/g, '\n').replace(/\\[fFcCHhWwQqTtAaLlOoKk][^;]*;/g, '').replace(/\\[Ss]([^;^]*)[\^\/#]([^;]*);/g, '$1/$2')
+      .replace(/\\~/g, ' ').replace(/\\\\/g, '\\').replace(/[{}]/g, '').replace(/%%[cC]/g, 'Ø').replace(/%%[dD]/g, '°').replace(/%%[pP]/g, '±');
+  }
+
+  function parse(text) {
+    if (/^AutoCAD Binary DXF/.test(text.slice(0, 40))) throw new Error('Binary DXF is not supported. Save the drawing as ASCII DXF (or R12/2000 DXF) and try again.');
+    var recs = records(text);
+    if (!recs.length) throw new Error('This does not look like a DXF file.');
+    var layers = {}, blocks = {}, entities = [], header = {}, section = '', curBlock = null, i, r;
+    for (i = 0; i < recs.length; i++) {
+      r = recs[i];
+      if (r.t === 'SECTION') { section = (first(r.g, 2, '') || '').trim(); if (section === 'HEADER') {
+        for (var h = 0; h < r.g.length - 1; h++) if (r.g[h][0] === 9) header[r.g[h][1].trim()] = r.g[h + 1][1].trim(); } continue; }
+      if (r.t === 'ENDSEC') { section = ''; curBlock = null; continue; }
+      if (section === 'TABLES') {
+        if (r.t === 'LAYER') { var nm = (first(r.g, 2, '0') || '0').trim(), cn = num(r.g, 62, 7), fl = num(r.g, 70, 0), tc = num(r.g, 420);
+          layers[nm] = { name: nm, color: tc !== undefined && !isNaN(tc) ? '#' + ('000000' + (tc & 0xffffff).toString(16)).slice(-6) : aci(cn), off: cn < 0 || (fl & 1) === 1 }; }
+        continue;
+      }
+      var target = null;
+      if (section === 'BLOCKS') {
+        if (r.t === 'BLOCK') { curBlock = { name: (first(r.g, 2, '') || '').trim(), bx: num(r.g, 10, 0), by: num(r.g, 20, 0), ents: [] }; blocks[curBlock.name] = curBlock; continue; }
+        if (r.t === 'ENDBLK') { curBlock = null; continue; }
+        target = curBlock && curBlock.ents;
+      } else if (section === 'ENTITIES') target = entities;
+      if (!target) continue;
+      if (r.t === 'POLYLINE') {
+        r.verts = [];
+        while (i + 1 < recs.length && (recs[i + 1].t === 'VERTEX' || recs[i + 1].t === 'SEQEND')) { i++; if (recs[i].t === 'SEQEND') break; r.verts.push(recs[i]); }
+      }
+      if (r.t !== 'VERTEX' && r.t !== 'SEQEND') target.push(r);
+    }
+
+    var paths = [], texts = [], stats = {}, unsupported = {}, bb = [Infinity, Infinity, -Infinity, -Infinity], budget = 4000000;
+    function layerOf(name) { return layers[name] || (layers[name] = { name: name, color: 'fg', off: false }); }
+
+    function emitPath(pts, closed, layer, color, m) {
+      if (pts.length < 4 || budget < 0) return;
+      var o = new Float64Array(pts.length + (closed ? 2 : 0)), x, y, k, mnx = Infinity, mny = Infinity, mxx = -Infinity, mxy = -Infinity;
+      for (k = 0; k < pts.length; k += 2) {
+        x = m[0] * pts[k] + m[2] * pts[k + 1] + m[4]; y = m[1] * pts[k] + m[3] * pts[k + 1] + m[5];
+        o[k] = x; o[k + 1] = y; if (x < mnx) mnx = x; if (x > mxx) mxx = x; if (y < mny) mny = y; if (y > mxy) mxy = y;
+      }
+      if (closed) { o[pts.length] = o[0]; o[pts.length + 1] = o[1]; }
+      if (!isFinite(mnx + mny + mxx + mxy)) return;
+      budget -= o.length;
+      if (mnx < bb[0]) bb[0] = mnx; if (mny < bb[1]) bb[1] = mny; if (mxx > bb[2]) bb[2] = mxx; if (mxy > bb[3]) bb[3] = mxy;
+      paths.push({ l: layer, c: color, p: o, b: [mnx, mny, mxx, mxy] });
+    }
+
+    function run(list, m, ctx, depth) {
+      for (var e = 0; e < list.length; e++) {
+        var r = list[e], g = r.g, t = r.t, pts = [], closed = false, lname = (first(g, 8, '0') || '0').trim();
+        if (lname === '0' && ctx.layer) lname = ctx.layer;
+        var lay = layerOf(lname), c62 = num(g, 62, 256), tc = num(g, 420), color;
+        if (tc !== undefined && !isNaN(tc)) color = '#' + ('000000' + (tc & 0xffffff).toString(16)).slice(-6);
+        else if (c62 === 256) color = ctx.layer && (first(g, 8, '0') || '0').trim() === '0' ? ctx.layerColor : lay.color;
+        else if (c62 === 0) color = ctx.color || lay.color; else color = aci(c62);
+        stats[t] = (stats[t] || 0) + 1;
+        var x, y, k;
+        switch (t) {
+          case 'LINE': emitPath([num(g, 10, 0), num(g, 20, 0), num(g, 11, 0), num(g, 21, 0)], false, lname, color, m); break;
+          case 'CIRCLE': arcPts(num(g, 10, 0), num(g, 20, 0), num(g, 40, 0), 0, 2 * Math.PI, pts, 360 / 96 * D2R); emitPath(pts, false, lname, color, m); break;
+          case 'ARC': { var a0 = num(g, 50, 0) * D2R, a1 = num(g, 51, 360) * D2R; if (a1 <= a0) a1 += 2 * Math.PI; arcPts(num(g, 10, 0), num(g, 20, 0), num(g, 40, 0), a0, a1, pts); emitPath(pts, false, lname, color, m); break; }
+          case 'LWPOLYLINE': {
+            var vs = []; for (k = 0; k < g.length; k++) { var cd = g[k][0]; if (cd === 10) vs.push({ x: parseFloat(g[k][1]), y: 0, b: 0 }); else if (cd === 20 && vs.length) vs[vs.length - 1].y = parseFloat(g[k][1]); else if (cd === 42 && vs.length) vs[vs.length - 1].b = parseFloat(g[k][1]); }
+            closed = (num(g, 70, 0) & 1) === 1; if (vs.length) { pts.push(vs[0].x, vs[0].y); for (k = 1; k < vs.length; k++) bulgeSeg(vs[k - 1].x, vs[k - 1].y, vs[k].x, vs[k].y, vs[k - 1].b, pts);
+              if (closed) bulgeSeg(vs[vs.length - 1].x, vs[vs.length - 1].y, vs[0].x, vs[0].y, vs[vs.length - 1].b, pts); }
+            emitPath(pts, false, lname, color, m); break; }
+          case 'POLYLINE': {
+            var fl = num(g, 70, 0); if (fl & 16 || fl & 64) { unsupported['POLYLINE (3D mesh)'] = 1; break; }
+            var pv = r.verts.filter(function (v) { return !(num(v.g, 70, 0) & 16); }).map(function (v) { return { x: num(v.g, 10, 0), y: num(v.g, 20, 0), b: num(v.g, 42, 0) }; });
+            closed = (fl & 1) === 1; if (pv.length) { pts.push(pv[0].x, pv[0].y); for (k = 1; k < pv.length; k++) bulgeSeg(pv[k - 1].x, pv[k - 1].y, pv[k].x, pv[k].y, pv[k - 1].b, pts);
+              if (closed) bulgeSeg(pv[pv.length - 1].x, pv[pv.length - 1].y, pv[0].x, pv[0].y, pv[pv.length - 1].b, pts); }
+            emitPath(pts, false, lname, color, m); break; }
+          case 'ELLIPSE': {
+            var cx = num(g, 10, 0), cy = num(g, 20, 0), mx = num(g, 11, 1), my = num(g, 21, 0), ratio = num(g, 40, 1), p0 = num(g, 41, 0), p1 = num(g, 42, 2 * Math.PI);
+            if (p1 <= p0) p1 += 2 * Math.PI; var n = Math.max(16, Math.ceil((p1 - p0) / (3 * D2R)));
+            for (k = 0; k <= n; k++) { var tt = p0 + (p1 - p0) * k / n, ct = Math.cos(tt), st = Math.sin(tt); pts.push(cx + mx * ct - my * ratio * st, cy + my * ct + mx * ratio * st); }
+            emitPath(pts, false, lname, color, m); break; }
+          case 'SPLINE': {
+            var cp = [], fp = [], w = [], kn = all(g, 40).map(parseFloat);
+            for (k = 0; k < g.length; k++) { var q = g[k]; if (q[0] === 10) cp.push(parseFloat(q[1])); else if (q[0] === 20) cp.push(parseFloat(q[1])); else if (q[0] === 11 || q[0] === 21) fp.push(parseFloat(q[1])); else if (q[0] === 41) w.push(parseFloat(q[1])); }
+            var deg = num(g, 71, 3); if (cp.length >= 4 && kn.length) pts = bsplinePts(deg, kn, cp, w.length * 2 === cp.length ? w : null); else pts = fp.length >= 4 ? catmull(fp) : cp;
+            emitPath(pts, false, lname, color, m); break; }
+          case 'SOLID': case 'TRACE': case '3DFACE': {
+            var P = [10, 11, 13, 12].map(function (cc) { return [num(g, cc, 0), num(g, cc + 10, 0)]; });
+            P.forEach(function (pp) { pts.push(pp[0], pp[1]); }); emitPath(pts, true, lname, color, m); break; }
+          case 'TEXT': case 'MTEXT': case 'ATTRIB': {
+            var s = t === 'MTEXT' ? cleanMText(all(g, 3).join('') + (first(g, 1, '') || '')) : (first(g, 1, '') || '').replace(/%%[cC]/g, 'Ø').replace(/%%[dD]/g, '°').replace(/%%[pP]/g, '±');
+            if (!s.trim()) break; x = num(g, 10, 0); y = num(g, 20, 0);
+            var rot = t === 'MTEXT' && first(g, 11) !== undefined ? Math.atan2(num(g, 21, 0), num(g, 11, 1)) : num(g, 50, 0) * D2R;
+            var hh = num(g, 40, 1), sc = Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])) || 1, ang = Math.atan2(m[1], m[0]);
+            texts.push({ s: s, x: m[0] * x + m[2] * y + m[4], y: m[1] * x + m[3] * y + m[5], h: hh * sc, r: rot + ang, l: lname, c: color });
+            break; }
+          case 'INSERT': case 'DIMENSION': {
+            var bn = (first(g, 2, '') || '').trim(), blk = blocks[bn]; if (!blk) { if (t === 'INSERT') unsupported['INSERT (missing block)'] = 1; break; }
+            if (depth > 8) break;
+            var ix = t === 'INSERT' ? num(g, 10, 0) : 0, iy = t === 'INSERT' ? num(g, 20, 0) : 0, sx = t === 'INSERT' ? num(g, 41, 1) : 1, sy = t === 'INSERT' ? num(g, 42, sx) : 1, ro = t === 'INSERT' ? num(g, 50, 0) : 0;
+            var cols = t === 'INSERT' ? Math.min(num(g, 70, 1), 500) : 1, rows = t === 'INSERT' ? Math.min(num(g, 71, 1), 500) : 1, cs = num(g, 44, 0), rs = num(g, 45, 0);
+            var sub = { layer: lname, layerColor: lay.color, color: color === 'fg' ? undefined : color };
+            for (var rr = 0; rr < Math.max(1, rows); rr++) for (var cc2 = 0; cc2 < Math.max(1, cols); cc2++) {
+              var ox = cc2 * cs, oy = rr * rs, cr = Math.cos(ro * D2R), sr = Math.sin(ro * D2R);
+              var mm = t === 'INSERT' ? insertMat(ix + ox * cr - oy * sr, iy + ox * sr + oy * cr, sx, sy, ro, blk.bx, blk.by) : I;
+              run(blk.ents, mul(m, mm), sub, depth + 1);
+            }
+            break; }
+          case 'POINT': break;
+          case 'HATCH': case 'LEADER': case 'MLEADER': case 'IMAGE': case 'WIPEOUT': case 'VIEWPORT': case 'ATTDEF': case 'XLINE': case 'RAY': case 'REGION': case '3DSOLID': case 'BODY': case 'MLINE': case 'TOLERANCE': case 'OLE2FRAME':
+            unsupported[t] = (unsupported[t] || 0) + 1; break;
+          default: unsupported[t] = (unsupported[t] || 0) + 1;
+        }
+      }
+    }
+    run(entities, I, {}, 0);
+    for (var ti = 0; ti < texts.length; ti++) { var tx = texts[ti]; if (tx.x < bb[0]) bb[0] = Math.min(bb[0], tx.x); if (tx.y < bb[1]) bb[1] = Math.min(bb[1], tx.y); if (tx.x > bb[2]) bb[2] = Math.max(bb[2], tx.x); if (tx.y > bb[3]) bb[3] = Math.max(bb[3], tx.y); }
+    var used = {}; paths.forEach(function (p) { used[p.l] = (used[p.l] || 0) + 1; }); texts.forEach(function (p) { used[p.l] = (used[p.l] || 0) + 1; });
+    var layerList = Object.keys(used).map(function (k) { var L = layerOf(k); return { name: k, color: L.color, off: L.off, count: used[k] }; }).sort(function (a, b) { return a.name < b.name ? -1 : 1; });
+    return { paths: paths, texts: texts, layers: layerList, bounds: isFinite(bb[0]) ? bb : [0, 0, 1, 1], empty: !paths.length && !texts.length,
+      units: UNITS[parseInt(header['$INSUNITS'], 10)] || 'units', version: header['$ACADVER'] || '', stats: stats, unsupported: unsupported, truncated: budget < 0 };
+  }
+
+  root.DXFParser = { parse: parse };
+  if (typeof module !== 'undefined' && module.exports) module.exports = root.DXFParser;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+</script>
+<script>(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var stage = $('dxstage'), cv = $('dxcanvas'), ctx = cv.getContext('2d'), status = $('dxstatus');
+  var data = null, hidden = {}, groups = {}, view = { x: 0, y: 0, s: 1 }, W = 1, H = 1, dpr = 1, dark = false, measuring = false, mpts = [], cursor = null, raf = 0, fileName = '';
+
+  function fmt(n) { var a = Math.abs(n); return a >= 1000 ? n.toFixed(1) : a >= 10 ? n.toFixed(2) : n.toFixed(3); }
+  function say(t) { status.textContent = t || ''; }
+  function sx(x) { return (x - view.x) * view.s + W / 2; }
+  function sy(y) { return H / 2 - (y - view.y) * view.s; }
+  function wx(px) { return (px - W / 2) / view.s + view.x; }
+  function wy(py) { return (H / 2 - py) / view.s + view.y; }
+  function col(c) { return c === 'fg' ? (dark ? '#f0f0f0' : '#111111') : c; }
+  function schedule() { if (!raf) raf = requestAnimationFrame(draw); }
+
+  function resize() {
+    var r = stage.getBoundingClientRect(); dpr = window.devicePixelRatio || 1;
+    var nw = Math.max(1, Math.round(r.width)), nh = Math.max(1, Math.round(r.height));
+    if (nw === W && nh === H && cv.width === Math.round(nw * dpr)) return;
+    var hadData = !!data, ratio = view.s / Math.max(W, 1); W = nw; H = nh; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    if (hadData && ratio > 0 && isFinite(ratio)) view.s = ratio * W;
+    schedule();
+  }
+  function fit() {
+    if (!data) return; var b = data.bounds, bw = Math.max(b[2] - b[0], 1e-9), bh = Math.max(b[3] - b[1], 1e-9);
+    view.x = (b[0] + b[2]) / 2; view.y = (b[1] + b[3]) / 2; view.s = Math.min(W / bw, H / bh) * 0.92; if (!isFinite(view.s) || view.s <= 0) view.s = 1; schedule();
+  }
+
+  function draw() {
+    raf = 0; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = dark ? '#111' : '#fff'; ctx.fillRect(0, 0, W, H);
+    if (!data) return;
+    var x0 = wx(0), x1 = wx(W), y1 = wy(0), y0 = wy(H), k, i, p, n, a, minPx = 0.4 / view.s;
+    ctx.lineWidth = 1; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    for (var c in groups) {
+      var list = groups[c]; ctx.strokeStyle = col(c); ctx.beginPath();
+      for (i = 0; i < list.length; i++) {
+        p = list[i]; if (hidden[p.l]) continue; var bb = p.b;
+        if (bb[2] < x0 || bb[0] > x1 || bb[3] < y0 || bb[1] > y1) continue;
+        a = p.p;
+        if (bb[2] - bb[0] < minPx && bb[3] - bb[1] < minPx) { var px = sx(a[0]), py = sy(a[1]); ctx.moveTo(px, py); ctx.lineTo(px + 0.5, py); continue; }
+        ctx.moveTo(sx(a[0]), sy(a[1])); for (k = 2; k < a.length; k += 2) ctx.lineTo(sx(a[k]), sy(a[k + 1]));
+      }
+      ctx.stroke();
+    }
+    ctx.textBaseline = 'alphabetic';
+    for (i = 0; i < data.texts.length; i++) {
+      var t = data.texts[i]; if (hidden[t.l]) continue; var fs = t.h * view.s; if (fs < 5 || fs > 600) continue;
+      var tx = sx(t.x), ty = sy(t.y); if (tx < -200 || ty < -200 || tx > W + 200 || ty > H + 200) continue;
+      ctx.save(); ctx.translate(tx, ty); ctx.rotate(-t.r); ctx.fillStyle = col(t.c); ctx.font = fs + 'px system-ui,Arial,sans-serif';
+      var ls = t.s.split('\n'); for (n = 0; n < ls.length; n++) ctx.fillText(ls[n], 0, n * fs * 1.25); ctx.restore();
+    }
+    if (mpts.length) { // measurement overlay
+      var pts = mpts.slice(); if (pts.length === 1 && cursor) pts.push(cursor);
+      ctx.strokeStyle = '#e4572e'; ctx.fillStyle = '#e4572e'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]); ctx.beginPath();
+      ctx.moveTo(sx(pts[0][0]), sy(pts[0][1])); if (pts[1]) ctx.lineTo(sx(pts[1][0]), sy(pts[1][1])); ctx.stroke(); ctx.setLineDash([]);
+      pts.forEach(function (q) { ctx.beginPath(); ctx.arc(sx(q[0]), sy(q[1]), 4, 0, 6.2832); ctx.fill(); });
+      if (pts[1]) { var dx = pts[1][0] - pts[0][0], dy = pts[1][1] - pts[0][1], d = Math.hypot(dx, dy), u = data.units;
+        var mx = (sx(pts[0][0]) + sx(pts[1][0])) / 2, my = (sy(pts[0][1]) + sy(pts[1][1])) / 2, label = fmt(d) + ' ' + u;
+        ctx.font = '13px system-ui,Arial,sans-serif'; var tw = ctx.measureText(label).width; ctx.fillStyle = '#e4572e'; ctx.fillRect(mx - tw / 2 - 5, my - 22, tw + 10, 20); ctx.fillStyle = '#fff'; ctx.fillText(label, mx - tw / 2, my - 7);
+        say('Distance ' + fmt(d) + ' ' + u + '   dx ' + fmt(dx) + '   dy ' + fmt(dy) + '   angle ' + (Math.atan2(dy, dx) * 180 / Math.PI).toFixed(2) + '°'); }
+    }
+  }
+
+  function snap(px, py) {
+    var best = null, bd = 12 * 12, r = 12 / view.s, qx = wx(px), qy = wy(py), i, k, p, a;
+    for (i = 0; i < data.paths.length; i++) {
+      p = data.paths[i]; if (hidden[p.l]) continue; var b = p.b; if (b[2] < qx - r || b[0] > qx + r || b[3] < qy - r || b[1] > qy + r) continue; a = p.p;
+      for (k = 0; k < a.length; k += 2) { var dx = (a[k] - qx) * view.s, dy = (a[k + 1] - qy) * view.s, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = [a[k], a[k + 1]]; } }
+    }
+    return best || [qx, qy];
+  }
+
+  function load(text, name) {
+    say('Reading ' + name + '…');
+    setTimeout(function () {
+      try {
+        var d = DXFParser.parse(text); data = d; fileName = name; hidden = {}; mpts = [];
+        d.layers.forEach(function (l) { if (l.off) hidden[l.name] = true; });
+        groups = {}; d.paths.forEach(function (p) { (groups[p.c] = groups[p.c] || []).push(p); });
+        $('dxdrop').hidden = true; $('dxname').textContent = name; info(); layers(); resize(); fit();
+        say(d.empty ? 'No drawable geometry found in this file.' : '');
+        if (d.truncated) say('Very large drawing: some geometry was skipped.');
+      } catch (e) { say('Could not open: ' + e.message); $('dxdrop').hidden = !!data; }
+    }, 20);
+  }
+  function info() {
+    var d = data, b = d.bounds, ec = 0, k, rows = [['File', fileName || '-'], ['Width', fmt(b[2] - b[0]) + ' ' + d.units], ['Height', fmt(b[3] - b[1]) + ' ' + d.units], ['Units', d.units], ['Version', d.version || '-']];
+    for (k in d.stats) ec += d.stats[k]; rows.push(['Entities', String(ec)]); rows.push(['Layers', String(d.layers.length)]);
+    var un = Object.keys(d.unsupported); if (un.length) rows.push(['Not drawn', un.join(', ')]);
+    var dl = $('dxinfo'); dl.textContent = ''; rows.forEach(function (r) { var a = document.createElement('dt'), c = document.createElement('dd'); a.textContent = r[0]; c.textContent = r[1]; dl.appendChild(a); dl.appendChild(c); });
+  }
+  function layers() {
+    var box = $('dxlayers'); box.textContent = '';
+    data.layers.forEach(function (l) {
+      var row = document.createElement('label'); row.className = 'dxlay'; var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !hidden[l.name]; cb.dataset.l = l.name;
+      var sw = document.createElement('i'); sw.style.background = l.color === 'fg' ? '#111' : l.color; var nm = document.createElement('span'); nm.textContent = l.name; nm.title = l.name; var ct = document.createElement('em'); ct.textContent = l.count;
+      row.appendChild(cb); row.appendChild(sw); row.appendChild(nm); row.appendChild(ct); box.appendChild(row);
+    });
+  }
+  $('dxlayers').addEventListener('change', function (e) { var n = e.target.dataset.l; if (n === undefined) return; if (e.target.checked) delete hidden[n]; else hidden[n] = true; schedule(); });
+  function setAll(on) { if (!data) return; hidden = {}; if (!on) data.layers.forEach(function (l) { hidden[l.name] = true; }); layers(); schedule(); }
+  $('dxall').onclick = function () { setAll(true); }; $('dxnone').onclick = function () { setAll(false); };
+
+  function readFile(f) {
+    if (!f) return; if (/\.dwg$/i.test(f.name)) { say('DWG files are not supported. Export or save as DXF first.'); return; }
+    f.arrayBuffer().then(function (buf) {
+      var t = new TextDecoder('utf-8').decode(buf); if ((t.match(/�/g) || []).length > 3) { try { t = new TextDecoder('windows-1252').decode(buf); } catch (e) {} }
+      load(t, f.name);
+    });
+  }
+  $('dxfile').addEventListener('change', function (e) { readFile(e.target.files[0]); e.target.value = ''; });
+  ['dragenter', 'dragover'].forEach(function (ev) { stage.addEventListener(ev, function (e) { e.preventDefault(); stage.classList.add('over'); }); });
+  ['dragleave', 'drop'].forEach(function (ev) { stage.addEventListener(ev, function (e) { e.preventDefault(); stage.classList.remove('over'); if (ev === 'drop' && e.dataTransfer.files.length) readFile(e.dataTransfer.files[0]); }); });
+  $('dxfit').onclick = fit;
+  $('dxbg').onclick = function () { dark = !dark; this.setAttribute('aria-pressed', dark); stage.classList.toggle('dark', dark); schedule(); };
+  $('dxmeasure').onclick = function () { setMeasure(!measuring); };
+  function setMeasure(on) { measuring = on; $('dxmeasure').setAttribute('aria-pressed', on); stage.classList.toggle('measuring', on); mpts = []; cursor = null; say(on ? 'Measure: click two points (snaps to nearby corners and ends). Esc to stop.' : ''); schedule(); }
+  $('dxpng').onclick = function () { if (!data) return; draw(); cv.toBlob(function (b) { var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = (fileName || 'drawing').replace(/\.dxf$/i, '') + '.png'; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000); }); };
+  $('dxsample').onclick = function (e) { e.stopPropagation(); load(sample(), 'sample-plate.dxf'); };
+  function sample() {
+    var o = ['0', 'SECTION', '2', 'HEADER', '9', '$INSUNITS', '70', '4', '0', 'ENDSEC', '0', 'SECTION', '2', 'ENTITIES'];
+    function e(a) { o.push.apply(o, a); }
+    e(['0', 'LWPOLYLINE', '8', 'CUT', '90', '8', '70', '1', '10', '0', '20', '0', '42', '0', '10', '120', '20', '0', '10', '120', '20', '70', '42', '0.4142', '10', '100', '20', '90', '10', '20', '20', '90', '42', '-0.4142', '10', '0', '20', '70', '10', '0', '20', '20']);
+    [[30, 45, 8], [60, 45, 8], [90, 45, 8], [60, 45, 22]].forEach(function (c) { e(['0', 'CIRCLE', '8', 'CUT', '10', String(c[0]), '20', String(c[1]), '40', String(c[2])]); });
+    e(['0', 'ARC', '8', 'ENGRAVE', '62', '5', '10', '60', '20', '45', '40', '34', '50', '200', '51', '340']);
+    e(['0', 'LINE', '8', 'ENGRAVE', '62', '5', '10', '10', '20', '10', '11', '110', '21', '10']);
+    e(['0', 'TEXT', '8', 'ENGRAVE', '62', '5', '10', '30', '20', '78', '40', '8', '1', 'SAMPLE PLATE 120 x 90']);
+    e(['0', 'ENDSEC', '0', 'EOF']); return o.join('\n');
+  }
+
+  var ptrs = {}, last = null;
+  stage.addEventListener('pointerdown', function (e) {
+    if (!data) return; stage.setPointerCapture(e.pointerId); ptrs[e.pointerId] = { x: e.offsetX, y: e.offsetY, x0: e.offsetX, y0: e.offsetY }; last = null; stage.style.cursor = measuring ? '' : 'grabbing';
+  });
+  stage.addEventListener('pointermove', function (e) {
+    if (!data) return; var n = Object.keys(ptrs).length, p = ptrs[e.pointerId];
+    if (!p) { var c = [wx(e.offsetX), wy(e.offsetY)]; if (measuring) { cursor = mpts.length === 1 ? snap(e.offsetX, e.offsetY) : null; if (mpts.length === 1) schedule(); } else say('x ' + fmt(c[0]) + '   y ' + fmt(c[1]) + '   ' + data.units); return; }
+    var nx = e.offsetX, ny = e.offsetY;
+    if (n === 1) { view.x -= (nx - p.x) / view.s; view.y += (ny - p.y) / view.s; schedule(); }
+    else if (n === 2) { var ids = Object.keys(ptrs), o = ptrs[ids[0] == e.pointerId ? ids[1] : ids[0]], d0 = Math.hypot(p.x - o.x, p.y - o.y), d1 = Math.hypot(nx - o.x, ny - o.y);
+      if (d0 > 0 && d1 > 0) zoomAt((nx + o.x) / 2, (ny + o.y) / 2, d1 / d0); }
+    p.x = nx; p.y = ny;
+  });
+  function up(e) {
+    var p = ptrs[e.pointerId]; if (!p) return; delete ptrs[e.pointerId]; stage.style.cursor = '';
+    if (measuring && data && Math.hypot(e.offsetX - p.x0, e.offsetY - p.y0) < 5 && Object.keys(ptrs).length === 0) {
+      var s = snap(e.offsetX, e.offsetY); if (mpts.length >= 2) mpts = []; mpts.push(s); cursor = null; if (mpts.length === 1) say('Click the second point.'); schedule();
+    }
+  }
+  stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+  function zoomAt(px, py, f) { var bx = wx(px), by = wy(py); view.s = Math.min(Math.max(view.s * f, 1e-6), 1e9); view.x = bx - (px - W / 2) / view.s; view.y = by + (py - H / 2) / view.s; schedule(); }
+  stage.addEventListener('wheel', function (e) { if (!data) return; e.preventDefault(); zoomAt(e.offsetX, e.offsetY, Math.pow(1.0016, -e.deltaY * (e.deltaMode === 1 ? 16 : 1))); }, { passive: false });
+  stage.addEventListener('dblclick', function () { if (!measuring) fit(); });
+  document.addEventListener('keydown', function (e) { if (!$('dxfapp') || /INPUT|TEXTAREA/.test(e.target.tagName)) return; if (e.key === 'Escape' && measuring) setMeasure(false); else if (e.key === 'f' || e.key === 'F') fit(); else if (e.key === 'm' || e.key === 'M') setMeasure(!measuring); });
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(stage); else window.addEventListener('resize', resize);
+  resize();
+
+  if (window.DXF_LOCAL) { fetch('/__file').then(function (r) { if (r.status !== 200) return; var n = r.headers.get('X-Filename') || 'drawing.dxf'; return r.arrayBuffer().then(function (b) { var t = new TextDecoder('utf-8').decode(b); if ((t.match(/�/g) || []).length > 3) { try { t = new TextDecoder('windows-1252').decode(b); } catch (e) {} } load(t, decodeURIComponent(n)); }); }).catch(function () {}); }
+  if (window.DXF_LOCAL) { var ping = function () { fetch('/__ping').catch(function () {}); }; ping(); setInterval(ping, 4000); }
+  window.DXFViewer = { load: load };
+})();
+</script>
+</body></html>

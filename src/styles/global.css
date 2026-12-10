@@ -89,3 +89,10 @@ ul.plain .d{display:block;color:var(--mute);font-size:.9rem}
 footer{border-top:1px solid var(--line);margin-top:48px;padding:18px 0 40px;color:var(--mute);font-size:.9rem}
 footer a{margin-right:14px;color:var(--mute)}
 footer .wrap>div{margin-top:6px}
+.dxfwide{width:min(1180px,calc(100vw - 24px));position:relative;left:50%;transform:translateX(-50%);margin:18px 0}
+.pin{display:block;border:1px solid var(--line);border-radius:6px;padding:14px 16px;margin-top:12px;text-decoration:none;color:var(--ink)}
+.pin:hover{border-color:var(--ink)}
+.pin strong{color:var(--link)}
+.pin .badge{font-size:.75rem;border:1px solid var(--line);border-radius:999px;padding:0 8px;margin-left:8px;color:var(--mute)}
+.pin p{color:var(--mute);margin:6px 0 8px;font-size:.97rem}
+.pin .m{font-size:.82rem;color:var(--mute);display:flex;gap:16px;flex-wrap:wrap}

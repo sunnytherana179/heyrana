@@ -8,8 +8,9 @@ interface Props {
   jsonld?: Record<string, unknown> | Record<string, unknown>[];
   crumbs?: { name: string; url: string }[];
   published?: Date;
+  csp?: string;
 }
-const { title, description = `${NAME}: ${TAGLINE}. Blog, projects, journey, music and ideas.`, type = 'website', jsonld, crumbs, published } = Astro.props;
+const { title, description = `${NAME}: ${TAGLINE}. Blog, projects, journey, music and ideas.`, type = 'website', jsonld, crumbs, published, csp = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src 'inline-speculation-rules'; base-uri 'none'; form-action 'none'" } = Astro.props;
 const full = title ? `${title} | ${NAME}` : `${NAME} | ${TAGLINE}`;
 const path = Astro.url.pathname.replace(/\/$/, '') || '/';
 const canonical = new URL(path === '/' ? '/' : path, SITE).toString();
@@ -30,6 +31,7 @@ const ld = JSON.stringify({ '@context': 'https://schema.org', '@graph': graph })
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta http-equiv="Content-Security-Policy" content={csp} />
   <title>{full}</title>
   <meta name="description" content={description} />
   <meta name="author" content={NAME} />

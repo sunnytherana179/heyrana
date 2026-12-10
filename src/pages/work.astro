@@ -27,7 +27,7 @@ const skills = {
       {all.map((p) => {
         const Tag = p.data.link ? 'a' : 'div';
         return (
-          <Tag class="card" href={p.data.link} target={p.data.link ? '_blank' : undefined} rel="noopener">
+          <Tag class="card" href={p.data.link} target={p.data.link?.startsWith('http') ? '_blank' : undefined} rel="noopener">
             <span class="chip status">{p.data.status}</span>
             <div class="meta"><span class="tag">{p.data.kind}</span></div>
             <h3>{p.data.title}</h3>
